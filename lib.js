@@ -45,8 +45,22 @@ function sleep(ms) {
 
 /** Run a command, returning { status, output }. Never throws. */
 function run(cmd, args) {
+  if (process.platform === 'win32' && cmd === 'playwright-cli') {
+    const pathEntries = (process.env.PATH || '').split(path.delimiter);
+    if (process.env.APPDATA) pathEntries.push(path.join(process.env.APPDATA, 'npm'));
+    for (const dir of pathEntries) {
+      const cliScript = path.join(dir, 'node_modules', '@playwright', 'cli', 'playwright-cli.js');
+      if (fs.existsSync(cliScript)) {
+        cmd = process.execPath;
+        args = [cliScript, ...args];
+        break;
+      }
+    }
+  }
+
   const r = spawnSync(cmd, args, { encoding: 'utf8', env: process.env, maxBuffer: 32 * 1024 * 1024 });
-  return { status: r.status ?? 1, output: (r.stdout || '') + (r.stderr || '') };
+  const output = (r.stdout || '') + (r.stderr || '') + (r.error ? `${r.error.message}\n` : '');
+  return { status: r.status ?? 1, output };
 }
 
 /** Run a playwright-cli command against the active session. */
